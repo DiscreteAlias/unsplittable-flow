@@ -70,6 +70,24 @@ def length : {u v : G.V} → Walk G u v → ℕ
   | nil => rfl
   | cons a ht hh p ih => simp [support, length, ih]
 
+/-- A walk of length zero cannot leave its starting vertex. -/
+theorem eq_of_length_eq_zero {u v : G.V} {p : Walk G u v} (h : p.length = 0) : u = v := by
+  cases p with
+  | nil => rfl
+  | cons a ht hh p => simp [length] at h
+
+/-- On a single vertex, the walks of length zero are exactly `nil`. Mirrors
+    `SimpleGraph.Walk.length_eq_zero_iff`; needed for the `n = 0` case of
+    `coe_finsetWalkLength_eq` in `Paths.lean`. -/
+theorem length_eq_zero_iff {u : G.V} {p : Walk G u u} :
+    p.length = 0 ↔ p = Walk.nil u := by
+  constructor
+  · intro h
+    cases p with
+    | nil => rfl
+    | cons a ht hh p => simp [length] at h
+  · rintro rfl; rfl
+
 /-! ### Vertex-simplicity as a named predicate
 
   The seal carries this condition inline, as `UnsplittableFlow.isPath`. Naming it

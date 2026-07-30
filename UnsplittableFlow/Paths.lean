@@ -22,27 +22,19 @@ same for `SimpleGraph`. Two differences from the original:
 
 ## Status
 
-SKELETON. Every proof is `sorry`. The purpose of this pass is to get the
-*constructions* to elaborate; proofs are discharged afterwards, one at a time.
-Attempting both together means debugging a type error and a proof error at once.
+Complete: every declaration is proved. One divergence from the original remains:
+`finsetWalkLength` uses `Finset.image` where Mathlib uses `Finset.map`, trading the
+cardinality-preserving embedding for a `DecidableEq` requirement. Upgrading to
+`Finset.map` — needed for cardinality results and a Mathlib PR — is Phase 2 and
+requires `Walk.arcs_injective` (walks are determined by their arc lists).
 -/
 
 open Finset
 
-namespace Walk
-
-/-- Walks are determined by their arc lists.
-
-Not load-bearing: `finsetWalkLength` uses `Finset.image`, which needs only
-`DecidableEq`, so no injectivity is required. Kept because it is the fact that
-makes the enumeration believably free of double-counting, and because upgrading
-`image` to `map` in Phase 2 — needed for cardinality results, and for a Mathlib
-PR — will require exactly this. -/
-theorem arcs_injective {G : Multidigraph} {u v : G.V} :
-    Function.Injective (Walk.arcs : Walk G u v → List G.A) := by
-  sorry
-
-end Walk
+/- Phase 2 prerequisite (not needed now): `Walk.arcs_injective` — walks are determined
+by their arc lists. Required to upgrade `Finset.image` to `Finset.map` in
+`finsetWalkLength`, which cardinality results and a Mathlib PR will need.
+`finsetWalkLength` uses `Finset.image`, so no injectivity is required here. -/
 
 namespace Multidigraph
 
@@ -62,7 +54,31 @@ def finsetWalkLength (G : Multidigraph) : (n : ℕ) → (u v : G.V) → Finset (
 
 theorem coe_finsetWalkLength_eq (G : Multidigraph) (n : ℕ) (u v : G.V) :
     (G.finsetWalkLength n u v : Set (Walk G u v)) = {p : Walk G u v | p.length = n} := by
-  sorry
+  induction n generalizing u v with
+  | zero =>
+    ext p
+    by_cases h : u = v
+    · subst h
+      simp [finsetWalkLength, Walk.length_eq_zero_iff]
+    · simp only [finsetWalkLength, dif_neg h, coe_empty, Set.mem_empty_iff_false,
+        Set.mem_setOf_eq, false_iff]
+      exact fun hp => h (Walk.eq_of_length_eq_zero hp)
+  | succ n ih =>
+    have hmem : ∀ (w) (p : Walk G w v), p ∈ G.finsetWalkLength n w v ↔ p.length = n :=
+      fun w p => Set.ext_iff.mp (ih w v) p
+    ext q
+    simp only [Finset.mem_coe, finsetWalkLength, Finset.mem_biUnion, Finset.mem_attach,
+      true_and, Finset.mem_image, Set.mem_setOf_eq, Subtype.exists]
+    constructor
+    · rintro ⟨a, ha, p, hp, rfl⟩
+      simp [(hmem _ p).mp hp]
+    · intro hq
+      cases q with
+      | nil => simp at hq
+      | cons a ht hh p =>
+        subst hh
+        simp only [Walk.length_cons, Nat.add_right_cancel_iff] at hq
+        exact ⟨a, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ht⟩, p, (hmem _ p).mpr hq, rfl⟩
 
 theorem mem_finsetWalkLength_iff {G : Multidigraph} {n : ℕ} {u v : G.V}
     {p : Walk G u v} :
@@ -72,11 +88,16 @@ theorem mem_finsetWalkLength_iff {G : Multidigraph} {n : ℕ} {u v : G.V}
 /-- The `Finset` of walks from `u` to `v` of length less than `n`.
 Mirrors `SimpleGraph.finsetWalkLengthLT`. -/
 def finsetWalkLengthLT (G : Multidigraph) (n : ℕ) (u v : G.V) : Finset (Walk G u v) :=
-  (Finset.range n).disjiUnion (fun l => G.finsetWalkLength l u v) (by sorry)
+  (Finset.range n).disjiUnion (fun l => G.finsetWalkLength l u v)
+    (fun l _ l' _ hne _ hsl hsl' p hp =>
+      have hl : p.length = l := mem_finsetWalkLength_iff.mp (hsl hp)
+      have hl' : p.length = l' := mem_finsetWalkLength_iff.mp (hsl' hp)
+      False.elim <| hne <| hl.symm.trans hl')
 
 theorem coe_finsetWalkLengthLT_eq (G : Multidigraph) (n : ℕ) (u v : G.V) :
     (G.finsetWalkLengthLT n u v : Set (Walk G u v)) = {p : Walk G u v | p.length < n} := by
-  sorry
+  ext p
+  simp [finsetWalkLengthLT, mem_finsetWalkLength_iff]
 
 theorem mem_finsetWalkLengthLT_iff {G : Multidigraph} {n : ℕ} {u v : G.V}
     {p : Walk G u v} :
@@ -134,13 +155,13 @@ one. Mirrors `SimpleGraph.Path.instFintype`.
 -/
 
 /-- Vertex-simple paths from `u` to `v`, as a type. -/
-def Path (G : Multidigraph) (u v : G.V) : Type :=
+abbrev Path (G : Multidigraph) (u v : G.V) : Type :=
   {p : Walk G u v // p.IsPath}
 
 instance instFintypePath (G : Multidigraph) (u v : G.V) : Fintype (G.Path u v) where
   elems := (univ (α := {p : Walk G u v | p.IsPath ∧ p.length < Fintype.card G.V})).map
-    ⟨fun p => ⟨p.val, p.prop.left⟩, by sorry⟩
-  complete := by sorry
+    ⟨fun p => ⟨p.val, p.prop.left⟩, fun _ _ h => SetCoe.ext <| Subtype.mk.injEq .. ▸ h⟩
+  complete p := Finset.mem_map.mpr ⟨⟨p.val, ⟨p.prop, p.prop.length_lt⟩⟩, ⟨mem_univ _, rfl⟩⟩
 
 /-- The `Finset` of all vertex-simple paths from `u` to `v`. This is what the
 counterexample needs: it makes "these are the only two `s`–`t` paths" a
