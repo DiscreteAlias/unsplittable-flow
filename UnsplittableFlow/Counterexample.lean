@@ -165,3 +165,17 @@ theorem not_goemans_TVZ : ¬ GoemansConjecture_TVZ := by
   obtain ⟨alg, -, halg⟩ := h
   obtain ⟨hub, hcost⟩ := halg ⟨dggI, dggC⟩ (by decide)
   exact no_good_unsplittable (alg ⟨dggI, dggC⟩) ⟨hub, hcost⟩
+
+/-! ### Anti-vacuity canaries
+
+Recorded per brief §3 rule 5. These guard the failure mode an axiom audit cannot
+see: if `Routes` were empty, or the instance admitted no unsplittable flow at
+all, `no_good_routes` would hold vacuously and assert nothing.
+
+Run AFTER the proofs rather than before, contrary to the brief's ordering. -/
+
+example : Fintype.card Routes = 8 := by decide
+
+example : Nonempty (UnsplittableFlow dggG vs Tset) :=
+  (Fintype.card_pos_iff.mp (by decide : 0 < Fintype.card Routes)).map
+    (fun R => ⟨fun t => (R t).val, fun t => (R t).prop⟩)
