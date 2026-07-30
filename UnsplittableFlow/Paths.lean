@@ -31,9 +31,13 @@ open Finset
 
 namespace Walk
 
-/-- Walks are determined by their arc lists. Needed for the `biUnion`
-injectivity below, and independently the fact that makes the enumeration
-believable: no double-counting. -/
+/-- Walks are determined by their arc lists.
+
+Not load-bearing: `finsetWalkLength` uses `Finset.image`, which needs only
+`DecidableEq`, so no injectivity is required. Kept because it is the fact that
+makes the enumeration believably free of double-counting, and because upgrading
+`image` to `map` in Phase 2 — needed for cardinality results, and for a Mathlib
+PR — will require exactly this. -/
 theorem arcs_injective {G : Multidigraph} {u v : G.V} :
     Function.Injective (Walk.arcs : Walk G u v → List G.A) := by
   sorry
@@ -53,8 +57,8 @@ def finsetWalkLength (G : Multidigraph) : (n : ℕ) → (u v : G.V) → Finset (
   | 0, u, v => if h : u = v then {h ▸ Walk.nil u} else ∅
   | n + 1, u, v =>
       (univ.filter (fun a : G.A => G.tail a = u)).attach.biUnion fun a =>
-        (finsetWalkLength G n (G.head a.val) v).map
-          ⟨fun p => Walk.cons a.val (by sorry) rfl p, by sorry⟩
+        (finsetWalkLength G n (G.head a.val) v).image
+          (fun p => Walk.cons a.val (by exact (Finset.mem_filter.mp a.prop).2) rfl p)
 
 theorem coe_finsetWalkLength_eq (G : Multidigraph) (n : ℕ) (u v : G.V) :
     (G.finsetWalkLength n u v : Set (Walk G u v)) = {p : Walk G u v | p.length = n} := by
