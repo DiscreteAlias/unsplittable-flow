@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 <NAME>. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: <NAME>
+-/
 import UnsplittableFlow.Paths
 
 /-!
@@ -38,3 +43,125 @@ abbrev dggG : Multidigraph where
 -- kernel path: this is what C1 needs, and the real cost question
 set_option maxRecDepth 10000 in
 example : Fintype.card (dggG.Path 0 4) = 2 := by decide
+
+/-! ### The DGG instance data
+
+Demands, splittable flow, and costs, in the vertex/arc order fixed above.
+`abbrev` throughout: `decide` and instance search must see through these. -/
+
+abbrev vs : dggG.V := 0
+abbrev Tset : Finset dggG.V := {4, 5, 6}
+abbrev dggD : dggG.V → ℚ := ![0, 0, 0, 0, 15, 10, 15]
+abbrev dggX : dggG.A → ℚ := ![10, 6, 24, 10, 14, 5, 9, 4, 5]
+abbrev dggC : dggG.A → ℚ := ![2, 3, 0, 2, 0, 0, 0, 0, 0]
+
+-- sanity canaries: total demand 40, fractional cost 58, d_max 15.
+-- `+kernel` because ℚ addition normalises through `Nat.gcd`, which the
+-- elaborator's `whnf` cannot reduce; the kernel's GMP arithmetic can.
+example : (∑ t ∈ Tset, dggD t) = 40 := by decide +kernel
+example : (∑ a : dggG.A, dggC a * dggX a) = 58 := by decide +kernel
+example : dmax Tset ⟨4, by decide⟩ dggD = 15 := by decide
+
+set_option maxRecDepth 4000 in
+/-- `dggX` is a splittable flow for the DGG demands: nonnegative, net outflow `40`
+at the source, `−d` at each terminal, `0` at the internal vertices.
+`unfold` first: `IsSplittableFlow` is a semi-reducible `def`, so instance search
+cannot see the conjunction through it. -/
+theorem dggX_splittable : IsSplittableFlow dggG vs Tset dggD dggX := by
+  unfold IsSplittableFlow
+  decide +kernel
+
+/-- The DGG single-source unsplittable flow instance: 7 vertices, 9 arcs, three
+terminals with demands `15, 10, 15`, and the splittable flow `dggX`. -/
+abbrev dggI : SSUFInstance ℚ where
+  G := dggG
+  s := vs
+  T := Tset
+  hT := ⟨4, by decide⟩
+  hsT := by decide
+  d := dggD
+  hd := by decide
+  x := dggX
+  hx := dggX_splittable
+
+/-! ### The eight-case core
+
+`UpperBound` and `CostBound` depend on an unsplittable flow `P` only through the
+function sending each terminal to its route, as a vertex-simple path. That
+function type is a `Fintype` of cardinality `2 × 2 × 2 = 8`, so the whole case
+analysis is one kernel enumeration — no path literal is ever written down. -/
+
+/-- A route assignment: one vertex-simple `s`–`t` path per terminal. -/
+abbrev Routes := (t : {v : dggG.V // v ∈ Tset}) → dggG.Path vs t.val
+
+/-- The arc flow induced by a route assignment; mirrors `arcFlow`. -/
+def flowOf (R : Routes) (a : dggG.A) : ℚ :=
+  ∑ t : {v : dggG.V // v ∈ Tset}, if a ∈ ((R t).val).arcs then dggD t.val else 0
+
+/-- The cost of the arc flow induced by a route assignment. -/
+def costOf (R : Routes) : ℚ := ∑ a : dggG.A, dggC a * flowOf R a
+
+-- the Pi/Fintype instance-chain canary: 2 × 2 × 2 route assignments
+set_option maxRecDepth 10000 in
+example : Fintype.card Routes = 8 := by decide
+
+/-- Every route assignment either sends more than `x a + d_max = x a + 15` along
+some arc, or costs strictly more than the fractional optimum `58`. Kernel
+enumeration of the eight route assignments; the arithmetic behind the cases:
+violations `{5, 6, 10, 10, 16, 16, 16, 26}` against `d_max = 15`, and costs
+`{90, 60, 60, 60, 30, 30, 30, 0}` against the budget `58`. -/
+theorem no_good_routes :
+    ∀ R : Routes,
+      (∃ a : dggG.A, dggX a + 15 < flowOf R a) ∨ 58 < costOf R := by
+  decide +kernel
+
+/-! ### Lift to arbitrary unsplittable flows -/
+
+/-- The route assignment of an unsplittable flow. -/
+def ofFlow (P : UnsplittableFlow dggG vs Tset) : Routes :=
+  fun t => ⟨P.route t, P.isPath t⟩
+
+theorem flowOf_ofFlow (P : UnsplittableFlow dggG vs Tset) (a : dggG.A) :
+    flowOf (ofFlow P) a = arcFlow dggD P a := rfl
+
+theorem costOf_ofFlow (P : UnsplittableFlow dggG vs Tset) :
+    costOf (ofFlow P) = ∑ a : dggG.A, dggC a * arcFlow dggD P a := rfl
+
+theorem dmaxOf_eq : dggI.dmaxOf = 15 := by decide
+
+theorem cost_x_eq : (∑ a : dggG.A, dggC a * dggX a) = 58 := by decide +kernel
+
+/-- No unsplittable flow on the DGG instance satisfies both the arc bound
+`flow_P (a) ≤ x a + d_max` and the cost bound. -/
+theorem no_good_unsplittable (P : UnsplittableFlow dggG vs Tset) :
+    ¬ (dggI.UpperBound P ∧ dggI.CostBound dggC P) := by
+  rintro ⟨hub, hcost⟩
+  rcases no_good_routes (ofFlow P) with ⟨a, ha⟩ | hc
+  · have h1 : arcFlow dggD P a ≤ dggX a + dggI.dmaxOf := hub a
+    rw [dmaxOf_eq] at h1
+    rw [flowOf_ofFlow] at ha
+    exact absurd h1 (not_le.mpr ha)
+  · have h2 : (∑ a : dggG.A, dggC a * arcFlow dggD P a)
+        ≤ ∑ a : dggG.A, dggC a * dggX a := hcost
+    rw [cost_x_eq] at h2
+    rw [costOf_ofFlow] at hc
+    exact absurd h2 (not_le.mpr hc)
+
+/-! ### The refutations -/
+
+/-- The DGG instance refutes the existential core over `ℚ` with nonnegative
+costs: some instance admits no unsplittable flow meeting both bounds. -/
+theorem not_goemansCore_rat : ¬ GoemansCore ℚ (fun q => 0 ≤ q) := by
+  intro h
+  obtain ⟨P, hub, hcost⟩ := h dggI dggC (by decide)
+  exact no_good_unsplittable P ⟨hub, hcost⟩
+
+/-- Refutation of `GoemansConjecture_TVZ`. The `PolyTime` component of the
+hypothesis is discarded unused, so the refutation is independent of what
+`PolyTime` means — the reason the axiom allowlist (brief §0.2) permits its
+appearance under `#print axioms` for this theorem. -/
+theorem not_goemans_TVZ : ¬ GoemansConjecture_TVZ := by
+  intro h
+  obtain ⟨alg, -, halg⟩ := h
+  obtain ⟨hub, hcost⟩ := halg ⟨dggI, dggC⟩ (by decide)
+  exact no_good_unsplittable (alg ⟨dggI, dggC⟩) ⟨hub, hcost⟩
