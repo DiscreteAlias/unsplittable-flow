@@ -244,3 +244,67 @@ theorem no_good_walks :
 example : Nonempty WalkRoutes :=
   (Fintype.card_pos_iff.mp (by decide : 0 < Fintype.card Routes)).map
     fun R t => (R t).val
+
+/-! ### C5 — positive controls
+
+Everything proved above is negative. Nothing so far rules out the instance being
+degenerate in a way that would make the refutation vacuous or uninteresting.
+The five results below close that gap: each clause of the refuted conjunction is
+satisfiable on its own, the separation is exactly `58 < 60`, and the two-sided
+`2*d_max` conclusion still holds at the instance. All are kernel enumerations of
+the same eight route assignments as `no_good_routes`; the expected witnesses,
+from the independent Python enumeration, are the all-`Z` routing (cost `0`,
+deviations at most `26`) for the cost clause and the two-sided bound, and the
+four congestion-good routings — three of which cost exactly `60` — for the
+rest. -/
+
+/-- Clause (i) alone is satisfiable: some routing meets the congestion bound.
+Positive control — this is the conclusion of DGG 1999 Theorem 3.1 holding at
+the instance, so the refutation lands on the cost clause and not on a failure
+of the underlying theorem. -/
+theorem exists_capacity_good :
+    ∃ R : Routes, ∀ a : dggG.A, flowOf R a ≤ dggX a + 15 := by
+  decide +kernel
+
+/-- Clause (ii) alone is satisfiable: some routing costs at most the fractional
+optimum. Positive control — neither clause fails on its own; only their
+conjunction does. -/
+theorem cost_clause_alone_satisfiable :
+    ∃ R : Routes, costOf R ≤ 58 := by
+  decide +kernel
+
+/-- Sharpening of `no_good_routes`: every congestion-good routing costs at least
+`60`, not merely more than `58`.
+
+The name matches the corresponding result in jyh/dinitz-verify, but the
+statements differ in scope: this one quantifies over `Routes` — vertex-simple
+paths, as the sealed statement forces — theirs over arbitrary walk-triples. At
+this instance the two coincide (`dgg_isPath`); see
+`min_cost_capacity_good_walks` below for the walk-quantified form. -/
+theorem min_cost_capacity_good :
+    ∀ R : Routes, (∀ a : dggG.A, flowOf R a ≤ dggX a + 15) → 60 ≤ costOf R := by
+  decide +kernel
+
+/-- `60` is attained, so the bound above is tight and the separation is exactly
+`58 < 60` rather than an unquantified gap. -/
+theorem cost_sixty_attained :
+    ∃ R : Routes, (∀ a : dggG.A, flowOf R a ≤ dggX a + 15) ∧ costOf R = 60 := by
+  decide +kernel
+
+/-- The two-sided `2*d_max` conclusion holds at the instance: some routing stays
+within `x a ± 30` on every arc and costs at most `58`. So the counterexample
+bites at the `d_max` grade only and does not contradict results proved at the
+`2*d_max` grade — in particular TVZ's planar theorem. -/
+theorem two_dmax_holds_here :
+    ∃ R : Routes, (∀ a : dggG.A,
+      dggX a - 30 ≤ flowOf R a ∧ flowOf R a ≤ dggX a + 30) ∧ costOf R ≤ 58 := by
+  decide +kernel
+
+/-- `min_cost_capacity_good` with the vertex-simplicity assumption removed — an
+equivalent statement at this instance, not a stronger one, since `dgg_isPath`
+identifies `WalkRoutes` with `Routes`. This is the form whose quantifier matches
+the jyh/dinitz-verify result that shares the name. -/
+theorem min_cost_capacity_good_walks :
+    ∀ W : WalkRoutes, (∀ a : dggG.A, flowOfWalks W a ≤ dggX a + 15) →
+      60 ≤ costOfWalks W :=
+  fun W h => min_cost_capacity_good (ofWalks W) h
