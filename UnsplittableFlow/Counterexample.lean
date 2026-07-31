@@ -179,3 +179,68 @@ example : Fintype.card Routes = 8 := by decide
 example : Nonempty (UnsplittableFlow dggG vs Tset) :=
   (Fintype.card_pos_iff.mp (by decide : 0 < Fintype.card Routes)).map
     (fun R => ⟨fun t => (R t).val, fun t => (R t).prop⟩)
+
+/-! ### C4 — the walk-vs-path choice is immaterial at this instance
+
+`ambiguities.md` A10 records "path = vertex-simple" as a FORCED choice, and the
+seal carries it: `UnsplittableFlow.isPath` is a field of the sealed structure,
+so `no_good_routes` and all six refutations concern path-routings by
+construction. What is shown here is exactly that the forced choice is
+immaterial at this instance: `dggRank` strictly increases along every arc, so
+every walk in `dggG` is vertex-simple (`dgg_isPath`) and the eight-path
+enumeration is exhaustive for arbitrary walks too.
+
+`no_good_walks` is therefore NOT mathematically stronger than `no_good_routes`:
+`dgg_isPath` makes `WalkRoutes` and `Routes` equivalent, so it is the same
+result with the vertex-simplicity assumption removed. Its value is adequacy —
+the statement no longer presupposes A10's choice — not coverage.
+
+Comparison: `min_cost_capacity_good` in jyh/dinitz-verify quantifies over
+arbitrary walks natively because its statement does not bake simplicity in.
+Matching that would require removing `isPath` from `UnsplittableFlow`, which
+the seal forbids; a post-seal addition can go no further than this section. -/
+
+/-- A rank function on `dggG`: `s, u, v, w` at `0, 1, 2, 3`, terminals at `4`. -/
+abbrev dggRank : dggG.V → ℕ := ![0, 1, 2, 3, 4, 4, 4]
+
+/-- Every arc of `dggG` strictly increases `dggRank`: the instance is acyclic. -/
+theorem dggRank_increasing :
+    ∀ a : dggG.A, dggRank (dggG.tail a) < dggRank (dggG.head a) := by decide
+
+/-- Every walk in the DGG instance is vertex-simple. -/
+theorem dgg_isPath {u v : dggG.V} (p : Walk dggG u v) : p.IsPath :=
+  Walk.isPath_of_rank dggRank dggRank_increasing p
+
+/-- A walk assignment: one arbitrary walk per terminal, simplicity not assumed. -/
+abbrev WalkRoutes := (t : {v : dggG.V // v ∈ Tset}) → Walk dggG vs t.val
+
+/-- Walk assignments are route assignments, by `dgg_isPath`. -/
+def ofWalks (W : WalkRoutes) : Routes := fun t => ⟨W t, dgg_isPath (W t)⟩
+
+/-- The arc flow induced by a walk assignment; mirrors `arcFlow` and `flowOf`. -/
+def flowOfWalks (W : WalkRoutes) (a : dggG.A) : ℚ :=
+  ∑ t : {v : dggG.V // v ∈ Tset}, if a ∈ (W t).arcs then dggD t.val else 0
+
+/-- The cost of the arc flow induced by a walk assignment. -/
+def costOfWalks (W : WalkRoutes) : ℚ := ∑ a : dggG.A, dggC a * flowOfWalks W a
+
+theorem flowOfWalks_eq_flowOf (W : WalkRoutes) (a : dggG.A) :
+    flowOfWalks W a = flowOf (ofWalks W) a := rfl
+
+theorem costOfWalks_eq_costOf (W : WalkRoutes) :
+    costOfWalks W = costOf (ofWalks W) := rfl
+
+/-- `no_good_routes` with the vertex-simplicity assumption removed — an
+equivalent statement, not a stronger one, since `dgg_isPath` identifies
+`WalkRoutes` with `Routes`. Every assignment of arbitrary walks to the three
+terminals sends more than `x a + d_max = x a + 15` along some arc or costs
+strictly more than the fractional optimum `58`. -/
+theorem no_good_walks :
+    ∀ W : WalkRoutes,
+      (∃ a : dggG.A, dggX a + 15 < flowOfWalks W a) ∨ 58 < costOfWalks W :=
+  fun W => no_good_routes (ofWalks W)
+
+-- anti-vacuity: walk assignments exist (each of the eight route assignments is one)
+example : Nonempty WalkRoutes :=
+  (Fintype.card_pos_iff.mp (by decide : 0 < Fintype.card Routes)).map
+    fun R t => (R t).val

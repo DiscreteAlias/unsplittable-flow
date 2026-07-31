@@ -115,6 +115,44 @@ theorem IsPath.length_lt {u v : G.V} {p : Walk G u v} (hp : p.IsPath) :
   rw [length_support] at h
   omega
 
+/-! ### Rank functions
+
+  A rank function that strictly increases along every arc forces walks to be
+  vertex-simple: ranks strictly increase along a walk, so no vertex can occur
+  twice. On an instance carrying such a rank, the FORCED reading
+  "path = vertex-simple" (`ambiguities.md` A10) is immaterial: walks and
+  vertex-simple paths coincide, so quantifying over either yields the same
+  routings. General over `Multidigraph`; `Counterexample.lean` provides the
+  rank for the DGG instance.
+-/
+
+/-- If `r` strictly increases along every arc, then every vertex on a walk has
+    rank at least that of the walk's start. -/
+theorem rank_le_of_mem_support (r : G.V → ℕ) (hr : ∀ a, r (G.tail a) < r (G.head a))
+    {u v : G.V} (p : Walk G u v) {x : G.V} (hx : x ∈ p.support) : r u ≤ r x := by
+  induction p with
+  | nil w =>
+    simp only [support, List.mem_singleton] at hx
+    subst hx
+    exact le_rfl
+  | cons a ht hh p ih =>
+    subst ht; subst hh
+    rcases List.mem_cons.mp hx with rfl | hx'
+    · exact le_rfl
+    · exact (hr a).le.trans (ih hx')
+
+/-- If `r` strictly increases along every arc, every walk is vertex-simple:
+    a repeated vertex would force the rank back down to an earlier value. -/
+theorem isPath_of_rank (r : G.V → ℕ) (hr : ∀ a, r (G.tail a) < r (G.head a))
+    {u v : G.V} (p : Walk G u v) : p.IsPath := by
+  induction p with
+  | nil w => simp [IsPath, support]
+  | cons a ht hh p ih =>
+    subst ht; subst hh
+    simp only [IsPath, support, List.nodup_cons]
+    exact ⟨fun hmem => absurd (rank_le_of_mem_support r hr p hmem)
+      (not_le.mpr (hr a)), ih⟩
+
 /-! ### Decidable equality
 
   Required before any `Finset (Walk G u v)` can exist, so `Paths.lean` is blocked
