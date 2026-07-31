@@ -9,7 +9,8 @@ import UnsplittableFlow.Paths
 # TV5 — the Martens–Salazar–Skutella tightness family
 
 Test vector TV5 from `50-formal/test-vectors/vectors.md`. **Post-seal addition**:
-Gate 5 closed at tag `dgg-2026-001/gate5`. This file is a regression test of the
+Added after the formal artifact was sealed at tag `dgg-2026-001/gate5`. This
+file is a regression test of the
 library against a second source, not adequacy evidence for the candidate. If it
 fails, the finding is about `Basic.lean`, not about the refutation.
 
@@ -29,7 +30,7 @@ flow contains one whose congestion is arbitrarily close to `2`.
 MSS state tightness as a *congestion ratio*: arc `(s,v)` carries `2` against
 capacity `1+ε`, so `2/(1+ε) → 2` as `ε → 0`.
 
-`Statement.lean` has no arc-capacity vector — Gate 4 established that no attested
+`Statement.lean` has no arc-capacity vector — no attested
 statement of Goemans' conjecture carries one. The expressible form is therefore
 additive: `violation a = arcFlow a − x a`, and the family gives `2 − (1+ε) = 1−ε`,
 approaching `d_max = 1` without attaining it.

@@ -55,15 +55,15 @@ The counterexample is **Dmitry Rybin's**, found 2026-07-22 in a session with
 GPT-5.6 Pro. This repository contributes **verification only**.
 
 * Announcement and transcript: <https://chatgpt.com/share/6a60b2eb-0b64-83ee-9c76-7931ca1de063>
-* Transcribed certificate (as used for verification):
-  [`cupel-candidates/dgg-2026-001/20-candidate/claim/rybin-certificate.md`](https://github.com/DiscreteAlias/cupel-candidates/blob/main/dgg-2026-001/20-candidate/claim/rybin-certificate.md)
+* The instance as verified here is `dgg_counterexample_instance.json`, byte-identical
+  to the attachment in the transcript above.
 
 ## Prior work
 
 [`jyh/dinitz-verify`](https://github.com/jyh/dinitz-verify) published a Lean
 verification of the same counterexample on **2026-07-25**, five days before
 this development completed. The two were **independently arrived at** — we
-found `dinitz-verify` on 2026-07-30, after Gate 5 here had closed.
+found `dinitz-verify` on 2026-07-30, after the work here was sealed.
 
 Where it is stronger: `dinitz-verify` quantifies over arbitrary **walk-triples
 natively**, while the sealed statement here bakes vertex-simplicity into
@@ -93,11 +93,19 @@ before any proof existed.
   statements, so the theorems provably refute the *sealed* propositions rather
   than local lookalikes.
 
-The hash is verifiable in this repository; the pre-registration trail — who
-sealed what, when, and against which sources — is documented in the candidate
-record: [`cupel-candidates/dgg-2026-001/README.md`](https://github.com/DiscreteAlias/cupel-candidates/blob/main/dgg-2026-001/README.md).
-This sealed-before-proof property is the distinguishing feature of this
-development; no other verification of this counterexample has it.
+`Statement.lean` cites companion documents from the session that produced it
+(`ambiguities.md`, `variants.md`, `definitions.md`, `provenance.md`,
+`statement.md`). Those belong to the non-public session record; the file is
+sealed and unmodified, so the references are left exactly as written.
+
+**What is checkable here, and what is not.** Checkable: the hash, that
+`Statement.lean` has a single commit and predates every proof in this
+repository, and that the six theorems refute exactly the propositions it
+declares — `check.py` verifies all of these. Not checkable here: that the
+session which wrote it had not seen the counterexample. That rests on the
+commit ordering plus my word. The full session record — briefs, ambiguity log,
+audit trail — exists but is not currently public; I'm happy to share it with
+anyone who wants to check the claim.
 
 ## The anchor
 

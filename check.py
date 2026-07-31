@@ -208,8 +208,7 @@ def check_seal(path=STATEMENT, expected=SEALED_SHA256):
     return True, (
         f"sha256({path.name}) matches the sealed pre-registration hash "
         f"{expected[:12]}… — the statement was fixed and hashed before any "
-        f"proof existed (no other verification of this counterexample has "
-        f"this property)"
+        f"proof existed"
     )
 
 

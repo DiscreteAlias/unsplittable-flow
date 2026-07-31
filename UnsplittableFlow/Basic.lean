@@ -6,7 +6,7 @@ Authors: <NAME>
 import UnsplittableFlow.Statement
 
 /-!
-# Reusable additions to the sealed SS-002 statement
+# Reusable additions to the sealed statement
 
 
   ## Phase 1 principle: zero delta from the seal
