@@ -98,6 +98,8 @@ before any proof existed.
 `statement.md`). Those belong to the non-public session record; the file is
 sealed and unmodified, so the references are left exactly as written.
 
+For the same reason `lake build` emits style-linter warnings on that file (header format, a long line) and six `declaration uses 'sorry'` warnings from its placeholder targets in §10. All are expected: the file is the sealed statement, not a proof, and fixing them would break the hash.
+
 **What is checkable here, and what is not.** Checkable: the hash, that
 `Statement.lean` has a single commit and predates every proof in this
 repository, and that the six theorems refute exactly the propositions it
