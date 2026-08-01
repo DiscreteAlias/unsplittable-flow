@@ -77,6 +77,10 @@ modifying the sealed file.
 One caveat on agreement: **both developments used Claude** for the Lean work,
 so their agreement is correlated evidence, not independent evidence.
 
+Both repositories stand, cross-linked by agreement between the authors:
+`dinitz-verify` refutes TVZ's Conjecture 1.3 with walk-quantification
+native to its statement; this one refutes all six attested renderings.
+
 ## The sealed statement
 
 `UnsplittableFlow/Statement.lean` was written from the primary sources by a
