@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
 """check.py — comparator harness for the unsplittable-flow verification.
 
-Four checks, one summary line each, exit non-zero on any failure:
+Five checks, one summary line each, exit non-zero on any failure:
 
   1. build   `lake build` succeeds; no `sorry` outside the sealed Statement.lean.
-  2. axioms  `#print axioms` on the ten named results matches the allowlist:
+  2. axioms  `#print axioms` on the eleven named results matches the allowlist:
              propext, Classical.choice, Quot.sound everywhere, plus PolyTime on
              the two polynomial-time refutations only.  sorryAx and
              IsAcyclicMultidigraph are fatal.
   3. bridge  the six refutations elaborate against the SEALED propositions
              (`example : ¬ GoemansConjecture_X := not_goemans_X`), so the
              theorems prove the sealed statements rather than local lookalikes.
+             The C6 refutation likewise elaborates against the TRANSCRIBED
+             `DGG.DGGCostConjectureFull` — the statement fixed by check 5, not a
+             sealed one.
   4. seal    sha256(UnsplittableFlow/Statement.lean) equals the sealed
              pre-registration hash.
+  5. transcription  sha256 of the block between the BEGIN/END TRANSCRIPTION
+             markers in UnsplittableFlow/Hickey.lean equals the hash recorded at
+             transcription time from jyh/dinitz-verify Challenge.lean @ 3657ed5.
+             This attests the transcription is unmodified — NOT a seal: the
+             statement predates neither the counterexample nor the proof; its
+             evidential value is independent authorship (see Hickey.lean).
 
 `--brute` additionally runs a dependency-free Python enumeration of the same
 claims (copied from cupel-candidates dgg-2026-001/50-formal/test-vectors/
@@ -41,6 +50,14 @@ INSTANCE = REPO / "dgg_counterexample_instance.json"
 
 SEALED_SHA256 = "6f768fe4d48deb57455eb59846bab24f794b0477d72c09de40effb52b10ba60b"
 
+# C6: sha256 of the block between the TRANSCRIPTION markers in Hickey.lean, recorded
+# when it was transcribed from jyh/dinitz-verify Challenge.lean @ 3657ed5 (an
+# immutability pin for the independently authored statement; not a seal).
+TRANSCRIPTION = REPO / "UnsplittableFlow" / "Hickey.lean"
+TRANSCRIPTION_SHA256 = "bef43e7edb34ef5736b9fc433c0c89ff615a3200900a168a5064925481e71a78"
+TRANSCRIPTION_BEGIN = "-- ===== BEGIN TRANSCRIPTION"
+TRANSCRIPTION_END = "-- ===== END TRANSCRIPTION"
+
 BASE_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 POLYTIME_NAMES = {"not_goemans_TVZ", "not_goemans_STVZ"}
 AUDITED = [
@@ -54,6 +71,7 @@ AUDITED = [
     "not_goemansCore_real",
     "no_good_routes",
     "no_good_walks",
+    "not_DGGCostConjectureFull_rat",
 ]
 
 BRIDGE = [
@@ -63,6 +81,9 @@ BRIDGE = [
     ("GoemansConjecture_MSS_convexComb", "not_goemans_MSS_convexComb"),
     ("GoemansConjecture_ALM_footnote", "not_goemans_ALM_footnote"),
     ("GoemansConjecture_ALM_convexComb", "not_goemans_ALM_convexComb"),
+    # C6: elaborates against the transcribed statement (pinned by check 5), not a
+    # sealed one.
+    ("DGG.DGGCostConjectureFull ℚ", "not_DGGCostConjectureFull_rat"),
 ]
 
 
@@ -185,7 +206,8 @@ def check_axioms_and_bridge():
         else:
             bridge_res = (
                 True,
-                "all six refutations elaborate against the sealed propositions",
+                "the six refutations elaborate against the sealed propositions, "
+                "and C6 against the transcribed Hickey statement",
             )
         if other_errs:
             axioms_res = (False, f"errors at lines {other_errs}")
@@ -209,6 +231,35 @@ def check_seal(path=STATEMENT, expected=SEALED_SHA256):
         f"sha256({path.name}) matches the sealed pre-registration hash "
         f"{expected[:12]}… — the statement was fixed and hashed before any "
         f"proof existed"
+    )
+
+
+# ---- check 5: transcription -------------------------------------------------
+
+def check_transcription(path=TRANSCRIPTION, expected=TRANSCRIPTION_SHA256):
+    try:
+        lines = path.read_text().splitlines()
+    except FileNotFoundError:
+        return False, f"{path.name} not found"
+    begins = [i for i, l in enumerate(lines) if l.startswith(TRANSCRIPTION_BEGIN)]
+    ends = [i for i, l in enumerate(lines) if l.startswith(TRANSCRIPTION_END)]
+    if len(begins) != 1 or len(ends) != 1 or not begins[0] < ends[0]:
+        return False, (
+            f"expected exactly one BEGIN and one END transcription marker in "
+            f"{path.name}, in order; found {len(begins)} and {len(ends)}"
+        )
+    block = "\n".join(lines[begins[0] + 1 : ends[0]]) + "\n"
+    got = hashlib.sha256(block.encode()).hexdigest()
+    if got != expected:
+        return False, (
+            f"TRANSCRIPTION MODIFIED: sha256(block) = {got}, recorded hash is "
+            f"{expected} — the statement under refutation is no longer the one "
+            f"transcribed from jyh/dinitz-verify"
+        )
+    return True, (
+        f"sha256 of the transcribed block matches the recorded hash "
+        f"{expected[:12]}… — byte-identical to jyh/dinitz-verify Challenge.lean "
+        f"@ 3657ed5 (immutability pin, not a seal: see Hickey.lean header)"
     )
 
 
@@ -393,6 +444,9 @@ def main(argv):
 
     ok, detail = check_seal()
     failures += not report("seal", ok, detail)
+
+    ok, detail = check_transcription()
+    failures += not report("transcription", ok, detail)
 
     if run_brute:
         print("\n--- brute-force enumeration (independent of Lean) ---")

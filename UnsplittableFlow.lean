@@ -2,5 +2,6 @@ import UnsplittableFlow.Statement
 import UnsplittableFlow.Basic
 import UnsplittableFlow.Paths
 import UnsplittableFlow.Counterexample
+import UnsplittableFlow.Hickey
 import UnsplittableFlow.Tightness
 import UnsplittableFlow.Real
