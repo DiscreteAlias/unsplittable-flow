@@ -33,3 +33,25 @@ jobs:
           LEAN_NUM_THREADS: "1"
         # The package is named unsplittable-flow. Lean's default guess misses this module.
         run: lake env leanchecker -v UnsplittableFlow
+
+      - name: Show every checked statement and its axiom dependencies
+        shell: bash
+        run: |
+          src="$RUNNER_TEMP/Refutations.lean"
+          echo 'import UnsplittableFlow' > "$src"
+          for version in TVZ STVZ MSS_cost MSS_convexComb ALM_footnote ALM_convexComb; do
+            echo "example : ¬ GoemansConjecture_$version := not_goemans_$version" >> "$src"
+            echo "#print axioms not_goemans_$version" >> "$src"
+          done
+          lake env lean "$src" | tee "$RUNNER_TEMP/axioms.txt"
+          {
+            echo '### Six refutations of the sealed statements'
+            echo 'The six original placeholders belong to the conjectures. The proofs below must pass the axiom audit without relying on them.'
+            echo 'The TVZ and STVZ statements include the uninterpreted predicate `PolyTime`.'
+            echo '```lean'
+            cat "$src"
+            echo '```'
+            echo '```text'
+            cat "$RUNNER_TEMP/axioms.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
