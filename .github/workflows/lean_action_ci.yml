@@ -5,17 +5,30 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
-  contents: read # Read access to repository contents
-  pages: write # Write access to GitHub Pages
-  id-token: write # Write access to ID tokens
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v5
-      - uses: leanprover/lean-action@v1
-      - uses: leanprover-community/docgen-action@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Build the pinned Lean project with the Mathlib cache
+        uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1
+        with:
+          build: "true"
+          use-mathlib-cache: "true"
+          use-github-cache: "false"
+
+      - name: Check all six refutations, their axioms, the Hickey comparison and the eight routings
+        run: |
+          python3 -u check.py --brute
+          git diff --exit-code -- lean-toolchain lakefile.toml lake-manifest.json UnsplittableFlow.lean UnsplittableFlow
+
+      - name: Replay the project declarations through the Lean kernel
+        env:
+          LEAN_NUM_THREADS: "1"
+        run: lake env leanchecker
