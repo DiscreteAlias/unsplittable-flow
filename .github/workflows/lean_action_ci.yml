@@ -31,4 +31,5 @@ jobs:
       - name: Replay the project declarations through the Lean kernel
         env:
           LEAN_NUM_THREADS: "1"
-        run: lake env leanchecker
+        # The package is named unsplittable-flow. Lean's default guess misses this module.
+        run: lake env leanchecker -v UnsplittableFlow
